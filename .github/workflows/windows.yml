@@ -1,0 +1,37 @@
+name: Windows x64
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: MSVC x64 / ${{ matrix.variant }}
+    runs-on: windows-2025-vs2026
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: static
+            shared: 'OFF'
+          - variant: shared
+            shared: 'ON'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Configure
+        run: cmake -S . -B build -G "Visual Studio 18 2026" -A x64 -DICEDCPP_BUILD_SHARED=${{ matrix.shared }} -DICEDCPP_BUILD_TESTS=ON -DICEDCPP_BUILD_EXAMPLES=ON
+      - name: Build library, examples and tests
+        run: cmake --build build --config Release --parallel
+      - name: Run tests
+        run: ctest --test-dir build -C Release --output-on-failure
+      - name: Install
+        run: cmake --install build --config Release --prefix install
+      - name: Run decoder example
+        run: .\build\bin\icedcpp_example_decoder_stream.exe
